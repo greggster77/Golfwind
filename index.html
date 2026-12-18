@@ -1,14 +1,51 @@
 <!doctype html>
-<html lang="sv"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GolfWind</title>
-<style>body{font-family:system-ui;margin:0;background:#08130d;color:#fff}.wrap{max-width:480px;margin:auto;padding:18px}.card{background:#12251a;border:1px solid #244b32;border-radius:18px;padding:16px;margin:12px 0}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.metric{background:#0b1d12;border-radius:14px;padding:14px;text-align:center}.big{font-size:34px;font-weight:800;color:#59e37c}label{display:block;margin:10px 0 5px}input{width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid #365843;background:#07130c;color:white;font-size:16px}button{width:100%;padding:14px;border:0;border-radius:12px;background:#38c762;color:#06110a;font-weight:800;font-size:16px}.muted{color:#9fb3a5}.err{color:#ff8d8d}</style></head>
-<body><div class="wrap"><h1>⛳ GolfWind</h1><div class="muted">Ale GK • testversion</div>
-<div class="card"><div class="grid"><div class="metric"><div id="speed" class="big">–</div><div>m/s</div></div><div class="metric"><div id="dir" class="big">–</div><div id="deg">vindriktning</div></div></div><br><button onclick="loadWind()">Uppdatera vind</button><p id="status" class="muted"></p></div>
-<div class="card"><h3>Slaget</h3><label>Avstånd till mål (m)</label><input id="distance" type="number" value="175"><label>Slagriktning (°)</label><input id="shot" type="number" min="0" max="359" value="210"><br><br><button onclick="calc()">Beräkna</button></div>
+<html lang="sv"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Windcaddie</title>
+<style>body{font-family:system-ui;margin:0;background:#08130d;color:#fff}.wrap{max-width:480px;margin:auto;padding:18px}.card{background:#12251a;border:1px solid #244b32;border-radius:18px;padding:16px;margin:12px 0}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}.metric{background:#0b1d12;border-radius:14px;padding:14px;text-align:center}.big{font-size:34px;font-weight:800;color:#59e37c}.mid{font-size:22px;font-weight:800;color:#59e37c}label{display:block;margin:10px 0 5px}input,select{width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid #365843;background:#07130c;color:white;font-size:16px}button{width:100%;padding:14px;border:0;border-radius:12px;background:#38c762;color:#06110a;font-weight:800;font-size:16px}.ghost{background:#1d3a28;color:#cfe8d6;font-weight:600}button:active{opacity:.8}.muted{color:#9fb3a5}.err{color:#ff8d8d}.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.chip{width:auto;padding:8px 12px;border-radius:999px;background:#1d3a28;color:#cfe8d6;font-size:14px;font-weight:600}.chip.on{background:#38c762;color:#06110a}table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px 4px;border-bottom:1px solid #244b32;text-align:left}</style></head>
+<body><div class="wrap"><h1>⛳ Windcaddie</h1><div class="muted" id="placeName">Ale GK</div>
+<div class="card"><div class="grid3"><div class="metric"><div id="speed" class="big">–</div><div>m/s vind</div></div><div class="metric"><div id="gust" class="big">–</div><div>m/s byar</div></div><div class="metric"><div id="dir" class="big">–</div><div id="deg">vindriktning</div></div></div>
+<p class="muted" id="tempLine"></p>
+<div class="grid"><button onclick="loadWind()">Uppdatera vind</button><button class="ghost" onclick="useGps()">📍 Min position</button></div>
+<p id="status" class="muted"></p>
+<div id="hours"></div></div>
+<div class="card"><h3>Slaget</h3><label>Avstånd till mål (m)</label><input id="distance" type="number" value="175"><label>Slagriktning</label><div class="chips" id="dirChips"></div><input id="shot" type="number" min="0" max="359" value="210" style="margin-top:8px"><br><br><button onclick="calc()">Beräkna</button></div>
 <div class="card"><h3>Resultat</h3><div id="result" class="muted">Hämta vind och tryck Beräkna.</div></div>
 </div><script>
-const LAT=58.0041,LON=12.1825; let wind=null;
+let LAT=58.0041,LON=12.1825; let wind=null,hourly=null;
 const compass=d=>['N','NO','O','SO','S','SV','V','NV'][Math.round(d/45)%8];
-async function loadWind(){status.textContent='Hämtar vind…';try{let u=`https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}&current=wind_speed_10m,wind_direction_10m&wind_speed_unit=ms`;let j=await (await fetch(u)).json();wind={speed:j.current.wind_speed_10m,dir:j.current.wind_direction_10m};speed.textContent=wind.speed.toFixed(1);dir.textContent=compass(wind.dir);deg.textContent=wind.dir+'°';status.textContent='Vind uppdaterad';calc()}catch(e){status.innerHTML='<span class="err">Kunde inte hämta vind.</span>'}}
-function calc(){if(!wind)return;let d=+distance.value,s=+shot.value;let rel=(wind.dir-s)*Math.PI/180;/* Meteorologisk riktning: vart vinden kommer från. Positiv head = motvind. */let head=wind.speed*Math.cos(rel),cross=wind.speed*Math.sin(rel);/* Enkel testmodell, avsiktligt konservativ tills modellen kalibrerats. */let play=Math.max(0,d*(1+0.02*head));let hc=head>=0?'Motvind':'Medvind',side=cross>=0?'från höger':'från vänster';result.innerHTML=`<b>${hc}:</b> ${Math.abs(head).toFixed(1)} m/s<br><b>Sidvind ${side}:</b> ${Math.abs(cross).toFixed(1)} m/s<br><br><span class="big">${Math.round(play)} m</span><br>PLAY AS <span class="muted">(testmodell)</span>`}
-loadWind();
+const $=id=>document.getElementById(id);
+const dirs=[['N',0],['NO',45],['O',90],['SO',135],['S',180],['SV',225],['V',270],['NV',315]];
+$('dirChips').innerHTML=dirs.map(([n,v])=>`<button class="chip" data-v="${v}" onclick="setDir(${v})">${n}</button>`).join('');
+function setDir(v){$('shot').value=v;markChips();calc()}
+function markChips(){document.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',+c.dataset.v===+$('shot').value))}
+$('shot').addEventListener('input',markChips);
+async function loadWind(){ $('status').textContent='Hämtar vind…';
+ try{let u=`https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}&current=wind_speed_10m,wind_direction_10m,wind_gusts_10m,temperature_2m&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=ms&forecast_days=1`;
+ let j=await (await fetch(u)).json();
+ wind={speed:j.current.wind_speed_10m,dir:j.current.wind_direction_10m,gust:j.current.wind_gusts_10m,temp:j.current.temperature_2m};
+ hourly=j.hourly; renderWind(); $('status').textContent='Vind uppdaterad '+new Date().toLocaleTimeString('sv-SE',{hour:'2-digit',minute:'2-digit'}); calc();
+ }catch(e){$('status').innerHTML='<span class="err">Kunde inte hämta vind.</span>'}}
+function renderWind(){ $('speed').textContent=wind.speed.toFixed(1); $('gust').textContent=wind.gust?wind.gust.toFixed(1):'–';
+ $('dir').textContent=compass(wind.dir); $('deg').textContent='från '+wind.dir+'°';
+ $('tempLine').textContent='Temperatur '+wind.temp.toFixed(0)+' °C'+(wind.temp<10?' — kall luft, bollen flyger lite kortare':'');
+ if(hourly){let now=new Date(),h=now.getHours(),rows='';
+  for(let k=0;k<4;k++){let i=h+k;if(i>=hourly.time.length)break;let t=hourly.time[i].slice(11,16);
+   rows+=`<tr><td>${k===0?'Nu':t}</td><td>${hourly.wind_speed_10m[i].toFixed(1)} m/s</td><td>by ${hourly.wind_gusts_10m[i].toFixed(0)}</td><td>från ${compass(hourly.wind_direction_10m[i])}</td></tr>`}
+  $('hours').innerHTML='<h4>Kommande timmar</h4><table>'+rows+'</table>'}}
+function useGps(){ if(!navigator.geolocation){$('status').textContent='GPS stöds inte.';return}
+ navigator.geolocation.getCurrentPosition(p=>{LAT=p.coords.latitude;LON=p.coords.longitude;$('placeName').textContent='Min position';loadWind()},()=>{$('status').textContent='Kunde inte hämta position.'})}
+/* Vindmodell: motvind kostar mer än medvind ger (ca dubbelt). Kall luft under 15 °C kortar slaget något. Sidvind ger avdrift i meter. */
+function playsAs(d,w){let rel=(w.dir-+$('shot').value)*Math.PI/180;let head=w.speed*Math.cos(rel),cross=w.speed*Math.sin(rel);
+ let f=head>=0?1+0.022*head:1+0.011*head; let play=d*f;
+ if(wind.temp!=null&&wind.temp<15)play*=1+(15-wind.temp)*0.0015;
+ let drift=cross*d*0.011; return{play,head,cross,drift}}
+function clubFor(m){let clubs=[[230,'Driver'],[210,'Träfemma / hybrid'],[195,'Fyrjärn'],[185,'Femjärn'],[175,'Sexjärn'],[165,'Sjujärn'],[155,'Åttjärn'],[145,'Niojärn'],[135,'Pitching wedge'],[120,'Gap wedge'],[105,'Sandwedge'],[0,'Lobwedge / kort wedge']];
+ for(let[a,n]of clubs)if(m>=a)return n; return 'Wedge'}
+function calc(){ if(!wind)return; let d=+$('distance').value; let r=playsAs(d,wind);
+ let g=wind.gust?playsAs(d,{speed:wind.gust,dir:wind.dir}):null;
+ let hc=r.head>=0?'Motvind':'Medvind', side=r.cross>=0?'höger':'vänster', aim=r.drift>=0?'vänster':'höger';
+ let range=g?`<br><span class="muted">I byarna spelar den som</span> <b>${Math.round(g.play)} m</b>`:'';
+ $('result').innerHTML=`<b>${hc}:</b> ${Math.abs(r.head).toFixed(1)} m/s &nbsp; <b>Sidvind:</b> ${Math.abs(r.cross).toFixed(1)} m/s<br>`+
+ `<span class="muted">Bollen driver ca</span> <b>${Math.abs(r.drift).toFixed(0)} m åt ${side}</b> <span class="muted">— sikta ${Math.abs(r.drift).toFixed(0)} m åt ${aim}</span><br><br>`+
+ `<span class="big">${Math.round(r.play)} m</span><br>SPELAR SOM ${range}<br><br><span class="muted">Klubbförslag:</span> <span class="mid">${clubFor(r.play)}</span> <span class="muted">(för en spelare som slår ${d} m med ${clubFor(d).toLowerCase()})</span>`}
+markChips(); loadWind();
 </script></body></html>
